@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>云市商城 · 在线购物网站</title>
+    <meta name="description" content="网络应用架构设计与开发 课程实验 —— 在线购物网站（纯 HTML / CSS / JS）" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <!-- ==================== 顶栏 ==================== -->
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner">
+        <!-- 1. 主题标识 -->
+        <a class="brand" id="brandLink" href="index.html">
+          <span class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.6 8h12.8l-1.2 12.1a1 1 0 0 1-1 .9H7.8a1 1 0 0 1-1-.9L5.6 8Z" />
+              <path d="M9 8V6.2A3 3 0 0 1 15 6.2V8" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <b>云市商城</b>
+            <i>在线购物网站 · 课程实验</i>
+          </span>
+        </a>
+
+        <!-- 2. 搜索栏 -->
+        <form class="search-box" id="searchForm" role="search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.6-3.6" />
+          </svg>
+          <input
+            id="searchInput"
+            class="search-input"
+            type="search"
+            placeholder="搜索商品名称，支持关键字"
+            aria-label="搜索商品"
+            autocomplete="off"
+          />
+          <button class="search-btn" type="submit">搜索</button>
+        </form>
+
+        <!-- 3. 用户选项 -->
+        <nav class="actions">
+          <button class="icon-btn" type="button" data-todo="我的订单">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z" />
+              <path d="M9 8h6M9 12h6" />
+            </svg>
+            <span class="label">我的订单</span>
+          </button>
+
+          <button class="icon-btn" type="button" data-todo="购物车">
+            <span class="cart-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 8H6" />
+                <circle cx="9.5" cy="20" r="1.3" />
+                <circle cx="18" cy="20" r="1.3" />
+              </svg>
+              <em class="cart-badge" id="cartBadge" hidden>0</em>
+            </span>
+            <span class="label">购物车</span>
+          </button>
+
+          <span class="divider" aria-hidden="true"></span>
+
+          <!-- 登录 / 注册 或 用户菜单，由 ui.js 渲染 -->
+          <div class="auth-area" id="authArea"></div>
+        </nav>
+      </div>
+    </header>
+
+    <!-- ==================== 商品列表 ==================== -->
+    <main class="container home">
+      <div class="list-head">
+        <div>
+          <h2 class="list-title">为你精选</h2>
+          <p class="list-sub" id="listSub">正在挑选商品…</p>
+        </div>
+
+        <label class="sort-wrap">
+          <select class="sort-select" id="sortSelect" aria-label="排序方式">
+            <option value="default">综合排序</option>
+            <option value="price_asc">价格从低到高</option>
+            <option value="price_desc">价格从高到低</option>
+            <option value="sales">销量优先</option>
+          </select>
+          <svg class="sort-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </label>
+      </div>
+
+      <div class="filters">
+        <div class="chips" id="chips"></div>
+        <button class="reset" type="button" id="resetBtn" hidden>清除筛选</button>
+      </div>
+
+      <div id="listArea" aria-live="polite"></div>
+
+      <nav class="pager" id="pager" aria-label="分页"></nav>
+    </main>
+
+    <!-- ==================== 登录 / 注册弹窗 ==================== -->
+    <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
+      <button class="dialog-close" type="button" id="authClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
+
+      <form class="auth-form" id="authForm" novalidate>
+        <h3 class="auth-title" id="authTitle">登录云市商城</h3>
+        <p class="auth-hint" id="authHint"></p>
+
+        <label class="field">
+          <span class="field-label">用户名</span>
+          <input class="input" id="authUsername" autocomplete="username" placeholder="请输入用户名" />
+        </label>
+
+        <label class="field" id="nicknameField" hidden>
+          <span class="field-label">昵称</span>
+          <input class="input" id="authNickname" placeholder="选填，默认与用户名相同" />
+        </label>
+
+        <label class="field">
+          <span class="field-label">密码</span>
+          <input class="input" id="authPassword" type="password" autocomplete="current-password" placeholder="请输入密码" />
+        </label>
+
+        <button class="btn primary block" type="submit" id="authSubmit">登 录</button>
+
+        <p class="auth-switch" id="authSwitch"></p>
+      </form>
+    </dialog>
+
+    <!-- 轻提示 -->
+    <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+    <script src="js/data.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/home.js"></script>
+  </body>
+</html>
