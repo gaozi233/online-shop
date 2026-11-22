@@ -6,56 +6,61 @@
 
 直接双击 `src/frontend/index.html` 就能看，不需要装 Node、不需要 `npm install`、不需要起服务器。
 
-想让筛选条件同步到地址栏（`?keyword=` 这类参数）时，用任意静态服务器从 `main/` 或 `src/frontend/` 起：
+页面用 **hash 路由**（`#/products/1`），所以 `file://` 打开时地址栏、前进后退、刷新都正常。
 
-```bash
-cd src/frontend
-python -m http.server 8080      # 然后访问 http://localhost:8080
-```
+部署到阿里云后用 Nginx 托管静态目录即可，不需要任何后端改写规则。
 
-> `file://` 打开时浏览器不允许改地址栏，所以筛选条件不会写进 URL，其它功能都正常。
+## 路由
+
+| 地址 | 页面 |
+| --- | --- |
+| `#/` | 首页（商品列表） |
+| `#/?keyword=键盘&categoryId=2&page=2` | 首页 + 筛选条件（可分享、可刷新） |
+| `#/products/1` | 商品详情 |
+| 其它 | 404 页 |
 
 ## 目录
 
 ```
 main/
-├── src/                      代码，按「端」分层
-│   ├── README.md             分层约定
-│   └── frontend/             前端（本次实验的全部代码）
-│       ├── index.html        页面结构：顶栏 / 列表 / 登录弹窗
-│       ├── css/style.css     全部样式
+├── src/                         代码，按「端」分层
+│   ├── README.md                分层约定
+│   └── frontend/                前端（本次实验的全部代码）
+│       ├── index.html           壳页面：顶栏 + 页面容器 + 登录弹窗
+│       ├── css/style.css        全部样式
 │       ├── js/
-│       │   ├── data.js       商品与分类数据、筛选排序分页
-│       │   ├── store.js      登录态与购物车（内存）
-│       │   ├── ui.js         顶栏交互：搜索、用户菜单、登录弹窗、角标、轻提示
-│       │   └── home.js       首页渲染：分类、排序、分页、商品网格
-│       └── assets/images/    商品图片（当前用 emoji + 渐变占位）
-├── docs/                     设计文档（与代码分开）
-├── tools/                    文档拆分脚本
+│       │   ├── core/            与界面无关的基础能力
+│       │   │   ├── storage.js   localStorage 封装
+│       │   │   ├── data.js      商品/分类数据 + 筛选排序分页
+│       │   │   ├── store.js     登录态 + 购物车（自动持久化）
+│       │   │   └── router.js    hash 路由
+│       │   ├── ui/              可复用界面部件
+│       │   │   ├── toast.js     轻提示
+│       │   │   └── header.js    顶栏：搜索 / 用户菜单 / 登录弹窗 / 角标
+│       │   ├── pages/           一个页面一个文件
+│       │   │   ├── home.js      首页
+│       │   │   └── product.js   商品详情
+│       │   └── app.js           注册路由并启动
+│       └── assets/images/       商品图片（当前用 emoji + 渐变占位）
+├── docs/                        设计文档（不纳入 git）
+├── tools/                       文档拆分脚本
 └── README.md
 ```
 
-没有打包、没有模块系统：四个脚本按顺序用 `<script>` 引入，共用一个 `window` 上的命名空间（`ShopData` / `ShopStore` / `ShopUI` / `ShopHome`），因此双击打开也不会遇到模块跨域限制。
+没有打包、没有模块系统：脚本按顺序用 `<script>` 引入，共用一个 `window` 命名空间（`ShopStorage` / `ShopData` / `ShopStore` / `ShopRouter` / `ShopToast` / `ShopHeader` / `ShopHome` / `ShopProduct`）。
 
-## 加商品
+## 数据与本地存储
 
-编辑 [`src/frontend/js/data.js`](src/frontend/js/data.js) 里的 `products` 数组，一条就是一件商品：
+- 商品目录：编辑 [`src/frontend/js/core/data.js`](src/frontend/js/core/data.js) 的 `products` 数组，字段说明在文件头注释里。现在为空，首页显示「商品正在上架中」。
+- 本地存储键：
 
-```js
-{
-  id: 1,
-  categoryId: 1,        // 对应 categories 里的 id
-  name: '商品名',
-  subtitle: '一句卖点',
-  price: 99,
-  stock: 10,            // 0 显示缺货，≤5 显示「仅剩 N 件」
-  sales: 0,             // 销量排序与「热卖」角标
-  emoji: '📦',          // 缩略图占位图标
-  hue: 210              // 缩略图渐变色相 0–360
-}
-```
+  | 键 | 内容 |
+  | --- | --- |
+  | `yunshi:products` | 商品目录（管理员改动后写入） |
+  | `yunshi:cart` | 购物车 |
+  | `yunshi:user` | 登录态 |
 
-现在 `products` 是空的，首页显示「商品正在上架中」。
+  购物车和登录态刷新后保留；想清空就在浏览器控制台执行 `localStorage.clear()`。
 
 ## 演示账号
 
@@ -64,16 +69,14 @@ main/
 | `guest` | `Guest@123456` |
 | `admin` | `Admin@123456` |
 
-账号写在 [`src/frontend/js/store.js`](src/frontend/js/store.js) 的 `ACCOUNTS` 里，登录只是前端校验。
-
 ## 已完成
 
+- hash 路由 + 404 页；刷新、前进后退、直接粘贴带参数的地址都正常
 - 顶栏：品牌标识 / 搜索 / 我的订单 / 购物车角标 / 登录注册 / 登录后头像菜单
-- 搜索与筛选：关键词、分类、排序（综合 / 价格升降 / 销量），全部在本地计算
-- 列表：骨架屏、空状态（无商品 / 无搜索结果两种）、分页
-- 购物车：加购后角标即时更新
-- 响应式：宽屏多列 → 900 三列 → ≤640 两列
+- 首页：搜索、分类、排序、分页、骨架屏、两种空状态
+- 商品详情：面包屑、价格、库存与销量、数量加减、加入购物车、缺货态
+- 本地存储：购物车、登录态刷新不丢
 
 ## 待开发
 
-商品详情页、购物车页、结算与订单页、独立的登录注册页、管理端。
+购物车页、结算与订单页、订单列表/详情、独立登录页、管理端（商品目录 / 订单 / 报表）。

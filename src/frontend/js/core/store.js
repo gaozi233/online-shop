@@ -1,19 +1,27 @@
 /**
- * 状态管理（纯前端）：登录态 + 购物车
- * 刷新页面后重置；如需持久化可换成 localStorage。
+ * 状态管理：登录态 + 购物车
+ * 每次变化都写进 localStorage（键：yunshi:user、yunshi:cart），刷新不丢。
  */
 ;(function (global) {
   'use strict'
+
+  var storage = global.ShopStorage
 
   var ACCOUNTS = [
     { username: 'guest', password: 'Guest@123456', nickname: '游客同学', role: 0 },
     { username: 'admin', password: 'Admin@123456', nickname: '销售管理员', role: 1 }
   ]
 
-  var state = { user: null, cart: [] }
+  var state = {
+    user: storage.get('user', null),
+    cart: storage.get('cart', null) || []
+  }
+
   var listeners = []
 
   function notify() {
+    storage.set('user', state.user)
+    storage.set('cart', state.cart)
     listeners.forEach(function (fn) {
       fn()
     })
@@ -34,7 +42,7 @@
       }, 0)
     },
     add: function (product, quantity) {
-      quantity = quantity || 1
+      quantity = Math.max(1, Number(quantity) || 1)
       var found = null
       for (var i = 0; i < state.cart.length; i++) {
         if (state.cart[i].productId === product.id) {
@@ -43,7 +51,7 @@
         }
       }
       if (found) {
-        found.quantity += quantity
+        found.quantity = Math.min(99, found.quantity + quantity)
       } else {
         state.cart.push({
           productId: product.id,
@@ -51,11 +59,30 @@
           price: product.price,
           emoji: product.emoji,
           hue: product.hue,
-          quantity: quantity
+          image: product.image || '',
+          stock: product.stock,
+          quantity: Math.min(99, quantity)
         })
       }
       notify()
       return cart.count()
+    },
+    updateQuantity: function (productId, quantity) {
+      var qty = Math.max(1, Math.min(99, Number(quantity) || 1))
+      for (var i = 0; i < state.cart.length; i++) {
+        if (state.cart[i].productId === Number(productId)) {
+          state.cart[i].quantity = qty
+          notify()
+          return qty
+        }
+      }
+      return 0
+    },
+    remove: function (productId) {
+      state.cart = state.cart.filter(function (item) {
+        return item.productId !== Number(productId)
+      })
+      notify()
     },
     clear: function () {
       state.cart = []

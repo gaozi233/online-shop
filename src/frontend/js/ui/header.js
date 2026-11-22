@@ -1,32 +1,22 @@
 /**
- * 顶栏交互：搜索、用户区、登录弹窗、购物车角标、轻提示
+ * 顶栏：搜索、用户区（登录/注册弹窗）、购物车角标、滚动阴影
  */
 ;(function (global) {
   'use strict'
 
   var doc = document
   var Store = global.ShopStore
+  var Router = global.ShopRouter
+  var Toast = global.ShopToast
   var esc = global.ShopData.escapeHtml
 
-  /* ---------------- 轻提示 ---------------- */
-  var toastWrap = doc.getElementById('toastWrap')
-
-  function toast(message, type) {
-    var el = doc.createElement('div')
-    el.className = 'toast' + (type ? ' ' + type : '')
-    el.textContent = message
-    toastWrap.appendChild(el)
-    while (toastWrap.children.length > 3) {
-      toastWrap.removeChild(toastWrap.firstElementChild)
-    }
-    setTimeout(function () {
-      if (el.parentNode) el.parentNode.removeChild(el)
-    }, 2400)
-  }
+  var authArea = doc.getElementById('authArea')
+  var badge = doc.getElementById('cartBadge')
+  var header = doc.getElementById('siteHeader')
+  var searchForm = doc.getElementById('searchForm')
+  var searchInput = doc.getElementById('searchInput')
 
   /* ---------------- 购物车角标 ---------------- */
-  var badge = doc.getElementById('cartBadge')
-
   function renderBadge() {
     var count = Store.cart.count()
     badge.textContent = count > 99 ? '99+' : String(count)
@@ -34,8 +24,6 @@
   }
 
   /* ---------------- 用户区 ---------------- */
-  var authArea = doc.getElementById('authArea')
-
   function renderAuth() {
     var user = Store.user.current()
     if (!user) {
@@ -90,11 +78,11 @@
       var command = item.getAttribute('data-user')
       if (command === 'logout') {
         Store.user.logout()
-        toast('已退出登录', 'success')
+        Toast.show('已退出登录', 'success')
       } else if (command === 'orders') {
-        toast('我的订单页面开发中，下一步实现', 'info')
+        Toast.show('我的订单页面开发中，下一步实现', 'info')
       } else {
-        toast('个人中心页面开发中，下一步实现', 'info')
+        Toast.show('个人中心页面开发中，下一步实现', 'info')
       }
     }
   })
@@ -168,62 +156,68 @@
     var username = el.username.value.trim()
     var password = el.password.value
 
-    if (!username) return toast('请输入用户名', 'warn')
-    if (!password) return toast('请输入密码', 'warn')
+    if (!username) return Toast.show('请输入用户名', 'warn')
+    if (!password) return Toast.show('请输入密码', 'warn')
 
     if (mode === 'register') {
-      if (password.length < 6) return toast('密码至少 6 位', 'warn')
+      if (password.length < 6) return Toast.show('密码至少 6 位', 'warn')
       Store.user.register({ username: username, nickname: el.nickname.value })
-      toast('注册成功，已自动登录（演示）', 'success')
+      Toast.show('注册成功，已自动登录（演示）', 'success')
       closeAuth()
       return
     }
 
     try {
       var user = Store.user.login(username, password)
-      toast('欢迎回来，' + user.nickname, 'success')
+      Toast.show('欢迎回来，' + user.nickname, 'success')
       closeAuth()
     } catch (error) {
-      toast(error.message, 'warn')
+      Toast.show(error.message, 'warn')
     }
   })
 
   /* ---------------- 搜索 ---------------- */
-  var searchForm = doc.getElementById('searchForm')
-  var searchInput = doc.getElementById('searchInput')
-
   searchForm.addEventListener('submit', function (event) {
     event.preventDefault()
     var keyword = searchInput.value.trim()
     searchInput.blur()
-    if (global.ShopHome) global.ShopHome.applyFilters({ keyword: keyword })
+    Router.go(keyword ? '/?keyword=' + encodeURIComponent(keyword) : '/')
   })
 
-  /* ---------------- 顶栏阴影 ---------------- */
-  var header = doc.getElementById('siteHeader')
+  // 地址栏变化时把关键词回填到搜索框
+  function syncKeyword() {
+    var keyword = Router.current().query.keyword || ''
+    if (doc.activeElement !== searchInput && searchInput.value !== keyword) {
+      searchInput.value = keyword
+    }
+  }
 
+  global.addEventListener('hashchange', syncKeyword)
+
+  /* ---------------- 顶栏阴影 ---------------- */
   function onScroll() {
     header.classList.toggle('is-scrolled', global.scrollY > 8)
   }
 
   global.addEventListener('scroll', onScroll, { passive: true })
-  onScroll()
 
   /* ---------------- 其它未完成入口 ---------------- */
   Array.prototype.forEach.call(doc.querySelectorAll('[data-todo]'), function (node) {
     node.addEventListener('click', function () {
-      toast(node.getAttribute('data-todo') + '页面开发中，下一步实现', 'info')
+      Toast.show(node.getAttribute('data-todo') + '页面开发中，下一步实现', 'info')
     })
   })
 
   /* ---------------- 初始化 ---------------- */
   renderAuth()
   renderBadge()
+  syncKeyword()
+  onScroll()
 
   Store.onChange(function () {
     renderAuth()
     renderBadge()
   })
 
-  global.ShopUI = { toast: toast }
+  global.ShopHeader = { openAuth: openAuth }
 })(window)

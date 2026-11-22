@@ -1,6 +1,8 @@
 /**
- * 商品数据（纯前端，无接口）
+ * 商品数据（纯前端）
  * ------------------------------------------------------------
+ * 首次访问用下面的默认数据；管理员改动后会存进 localStorage（键：yunshi:products）。
+ *
  * 往 products 里加一条就是一件新商品：
  *   id          唯一编号（数字）
  *   categoryId  所属分类，对应 categories 里的 id
@@ -11,9 +13,12 @@
  *   sales       已售数量，用于销量排序与「热卖」角标
  *   emoji       缩略图占位图标
  *   hue         缩略图渐变色相，0–360
+ *   image       可选，真实图片地址（有就优先用图）
  */
 ;(function (global) {
   'use strict'
+
+  var storage = global.ShopStorage
 
   var categories = [
     { id: 0, name: '全部' },
@@ -23,7 +28,7 @@
     { id: 4, name: '图书' }
   ]
 
-  var products = []
+  var products = storage.get('products', null) || []
 
   var SORTERS = {
     price_asc: function (a, b) {
@@ -45,15 +50,25 @@
       .replace(/"/g, '&quot;')
   }
 
-  function getCategories() {
-    return categories.slice()
-  }
-
   function findProduct(id) {
+    var target = Number(id)
     for (var i = 0; i < products.length; i++) {
-      if (products[i].id === Number(id)) return products[i]
+      if (products[i].id === target) return products[i]
     }
     return null
+  }
+
+  function categoryName(id) {
+    var target = Number(id)
+    for (var i = 0; i < categories.length; i++) {
+      if (categories[i].id === target) return categories[i].name
+    }
+    return ''
+  }
+
+  /** 商品改动后调用，写入 localStorage */
+  function saveProducts() {
+    storage.set('products', products)
   }
 
   /**
@@ -94,7 +109,7 @@
           page: page,
           size: size
         })
-      }, 220)
+      }, 180)
     })
   }
 
@@ -102,8 +117,9 @@
     categories: categories,
     products: products,
     escapeHtml: escapeHtml,
-    getCategories: getCategories,
     findProduct: findProduct,
+    categoryName: categoryName,
+    saveProducts: saveProducts,
     queryProducts: queryProducts
   }
 })(window)

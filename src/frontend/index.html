@@ -72,36 +72,8 @@
       </div>
     </header>
 
-    <!-- ==================== 商品列表 ==================== -->
-    <main class="container home">
-      <div class="list-head">
-        <div>
-          <h2 class="list-title">为你精选</h2>
-          <p class="list-sub" id="listSub">正在挑选商品…</p>
-        </div>
-
-        <label class="sort-wrap">
-          <select class="sort-select" id="sortSelect" aria-label="排序方式">
-            <option value="default">综合排序</option>
-            <option value="price_asc">价格从低到高</option>
-            <option value="price_desc">价格从高到低</option>
-            <option value="sales">销量优先</option>
-          </select>
-          <svg class="sort-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </label>
-      </div>
-
-      <div class="filters">
-        <div class="chips" id="chips"></div>
-        <button class="reset" type="button" id="resetBtn" hidden>清除筛选</button>
-      </div>
-
-      <div id="listArea" aria-live="polite"></div>
-
-      <nav class="pager" id="pager" aria-label="分页"></nav>
-    </main>
+    <!-- ==================== 页面容器（由 hash 路由渲染） ==================== -->
+    <main class="container" id="app"></main>
 
     <!-- ==================== 登录 / 注册弹窗 ==================== -->
     <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
@@ -139,9 +111,18 @@
     <!-- 轻提示 -->
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-    <script src="js/data.js"></script>
-    <script src="js/store.js"></script>
-    <script src="js/ui.js"></script>
-    <script src="js/home.js"></script>
+    <!-- core：存储 / 数据 / 状态 / 路由 -->
+    <script src="js/core/storage.js"></script>
+    <script src="js/core/data.js"></script>
+    <script src="js/core/store.js"></script>
+    <script src="js/core/router.js"></script>
+    <!-- ui：提示 / 顶栏 -->
+    <script src="js/ui/toast.js"></script>
+    <script src="js/ui/header.js"></script>
+    <!-- pages -->
+    <script src="js/pages/home.js"></script>
+    <script src="js/pages/product.js"></script>
+    <!-- 启动 -->
+    <script src="js/app.js"></script>
   </body>
 </html>
