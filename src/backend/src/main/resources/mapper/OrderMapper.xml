@@ -106,9 +106,9 @@
     </select>
 
     <select id="statsSummary" resultType="java.util.LinkedHashMap">
-        SELECT COUNT(1)                        AS orderCount,
-               ISNULL(SUM(total_amount), 0)    AS salesAmount,
-               ISNULL(AVG(total_amount), 0)    AS avgAmount
+        SELECT COUNT(1)                                                  AS orderCount,
+               CAST(ISNULL(SUM(total_amount), 0) AS DECIMAL(12, 2))      AS salesAmount,
+               CAST(ISNULL(AVG(total_amount), 0) AS DECIMAL(10, 2))      AS avgAmount
         FROM orders
         WHERE status BETWEEN 20 AND 40
           AND pay_time &gt;= #{from} AND pay_time &lt; #{to}

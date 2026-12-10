@@ -5,7 +5,6 @@
   'use strict'
 
   var Store = global.ShopStore
-  var Router = global.ShopRouter
   var Toast = global.ShopToast
   var esc = global.ShopData.escapeHtml
 
@@ -24,6 +23,7 @@
   function fmt(iso) {
     if (!iso) return '—'
     var d = new Date(iso)
+    if (isNaN(d.getTime())) return String(iso)
     function pad(n) {
       return n < 10 ? '0' + n : String(n)
     }
@@ -58,7 +58,7 @@
   }
 
   function cardHtml(order) {
-    var items = order.items.map(function (item) {
+    var items = (order.items || []).map(function (item) {
       return '<span class="order-item">' + esc(item.emoji || '📦') + ' ' + esc(item.productName) +
         ' × ' + item.quantity + '</span>'
     }).join('')
@@ -68,16 +68,18 @@
       '<header class="order-head">' +
       '<span class="order-no">' + esc(order.orderNo) + '</span>' +
       '<span class="order-time">' + fmt(order.createdAt) + '</span>' +
-      '<span class="order-status s' + order.status + '">' + Store.orders.statusText(order.status) + '</span>' +
+      '<span class="order-status s' + order.status + '">' + esc(order.statusText || Store.orders.statusText(order.status)) + '</span>' +
       '</header>' +
       '<div class="order-items">' + items + '</div>' +
       '<footer class="order-foot">' +
       '<span class="order-total">合计 <b>¥' + money(order.totalAmount) + '</b></span>' +
-      actionsHtml(order) +
+      actionsHtml(order, true) +
       '</footer>' +
       '</article>'
     )
   }
+
+  /* ---------------- 列表 ---------------- */
 
   function render(container, ctx) {
     if (!Store.user.isLoggedIn()) {
@@ -86,8 +88,28 @@
     }
 
     var status = ctx.query.status === undefined ? '' : String(ctx.query.status)
-    var orders = Store.orders.list(status)
 
+    container.innerHTML =
+      '<div class="orders-page">' +
+      '<div class="page-head"><h2>我的订单</h2><p>加载中…</p></div>' +
+      '</div>'
+
+    Store.orders.list(status, 1, 20)
+      .then(function (page) {
+        if (!document.body.contains(container)) return
+        paint(container, ctx, status, page.records || [], page.total)
+      })
+      .catch(function (error) {
+        if (!document.body.contains(container)) return
+        container.innerHTML =
+          '<div class="home"><div class="state">' +
+          '<div class="state-emoji">⚠️</div>' +
+          '<p class="state-title">' + esc(error.message || '订单加载失败') + '</p>' +
+          '</div></div>'
+      })
+  }
+
+  function paint(container, ctx, status, orders, total) {
     var tabs = TABS.map(function (tab) {
       var active = tab.value === status
       var href = tab.value ? '#/orders?status=' + tab.value : '#/orders'
@@ -96,7 +118,7 @@
 
     container.innerHTML =
       '<div class="orders-page">' +
-      '<div class="page-head"><h2>我的订单</h2><p>共 <b>' + orders.length + '</b> 笔</p></div>' +
+      '<div class="page-head"><h2>我的订单</h2><p>共 <b>' + total + '</b> 笔</p></div>' +
       '<div class="filters"><div class="chips">' + tabs + '</div></div>' +
       (orders.length
         ? '<div class="orders-list">' + orders.map(cardHtml).join('') + '</div>'
@@ -106,45 +128,36 @@
           '<a class="btn ghost" href="#/">去逛逛</a></div>') +
       '</div>'
 
-    bind(container, ctx)
+    bind(container, function () {
+      render(container, ctx)
+    })
   }
 
-  function bind(container, ctx) {
+  function bind(container, refresh) {
     container.addEventListener('click', function (event) {
       var pay = event.target.closest('[data-pay]')
       if (pay) {
-        try {
-          Store.orders.pay(pay.getAttribute('data-pay'))
-          Toast.show('支付成功（模拟）', 'success')
-          render(container, ctx)
-        } catch (error) {
-          Toast.show(error.message, 'warn')
-        }
+        run(Store.orders.pay(pay.getAttribute('data-pay')), '支付成功（模拟）', refresh)
         return
       }
-
       var cancel = event.target.closest('[data-cancel]')
       if (cancel) {
-        try {
-          Store.orders.cancel(cancel.getAttribute('data-cancel'))
-          Toast.show('订单已取消', 'success')
-          render(container, ctx)
-        } catch (error) {
-          Toast.show(error.message, 'warn')
-        }
+        run(Store.orders.cancel(cancel.getAttribute('data-cancel')), '订单已取消', refresh)
         return
       }
-
       var finish = event.target.closest('[data-finish]')
       if (finish) {
-        try {
-          Store.orders.finish(finish.getAttribute('data-finish'))
-          Toast.show('已确认收货', 'success')
-          render(container, ctx)
-        } catch (error) {
-          Toast.show(error.message, 'warn')
-        }
+        run(Store.orders.finish(finish.getAttribute('data-finish')), '已确认收货', refresh)
       }
+    })
+  }
+
+  function run(task, successText, refresh) {
+    task.then(function () {
+      Toast.show(successText, 'success')
+      refresh()
+    }).catch(function (error) {
+      Toast.show(error.message || '操作失败', 'warn')
     })
   }
 
@@ -160,13 +173,12 @@
     if (order.status === 50 || order.status === 60) {
       steps = [
         { label: '提交订单', time: order.createdAt },
-        { label: order.status === 50 ? '已取消' : '已关闭', time: order.cancelTime }
+        { label: Store.orders.statusText(order.status), time: order.cancelTime }
       ]
     }
 
     return '<ol class="timeline">' + steps.map(function (step) {
       return '<li class="' + (step.time ? 'done' : '') + '">' +
-        '<span class="dot"></span>' +
         '<span class="step-name">' + step.label + '</span>' +
         '<span class="step-time">' + fmt(step.time) + '</span>' +
         '</li>'
@@ -179,19 +191,27 @@
       return
     }
 
-    var order = Store.orders.find(ctx.params.orderNo)
-    if (!order) {
-      container.innerHTML =
-        '<div class="home"><div class="state">' +
-        '<div class="state-emoji">🧭</div>' +
-        '<p class="state-title">订单不存在</p>' +
-        '<p class="state-sub">可能链接有误，或订单已被删除</p>' +
-        '<a class="btn ghost" href="#/orders">回到我的订单</a>' +
-        '</div></div>'
-      return
-    }
+    container.innerHTML = '<div class="home"><div class="state"><div class="state-emoji">⏳</div><p class="state-title">加载订单…</p></div></div>'
 
-    var rows = order.items.map(function (item) {
+    Store.orders.find(ctx.params.orderNo)
+      .then(function (order) {
+        if (!document.body.contains(container)) return
+        paintDetail(container, ctx, order)
+      })
+      .catch(function (error) {
+        if (!document.body.contains(container)) return
+        container.innerHTML =
+          '<div class="home"><div class="state">' +
+          '<div class="state-emoji">🧭</div>' +
+          '<p class="state-title">订单不存在</p>' +
+          '<p class="state-sub">' + esc(error.message || '可能链接有误') + '</p>' +
+          '<a class="btn ghost" href="#/orders">回到我的订单</a>' +
+          '</div></div>'
+      })
+  }
+
+  function paintDetail(container, ctx, order) {
+    var rows = (order.items || []).map(function (item) {
       return '<tr>' +
         '<td>' + esc(item.emoji || '📦') + ' ' + esc(item.productName) + '</td>' +
         '<td>¥' + money(item.price) + '</td>' +
@@ -208,7 +228,7 @@
       '<div class="order-detail-head">' +
       '<div><h2 class="panel-title">订单 ' + esc(order.orderNo) + '</h2>' +
       '<p class="order-time">下单时间 ' + fmt(order.createdAt) + '</p></div>' +
-      '<span class="order-status s' + order.status + '">' + Store.orders.statusText(order.status) + '</span>' +
+      '<span class="order-status s' + order.status + '">' + esc(order.statusText || Store.orders.statusText(order.status)) + '</span>' +
       '</div>' +
       timelineHtml(order) +
       '</section>' +
@@ -233,7 +253,9 @@
       detailActionsHtml(order) +
       '</div>'
 
-    bind(container, ctx)
+    bind(container, function () {
+      renderDetail(container, ctx)
+    })
   }
 
   function detailActionsHtml(order) {

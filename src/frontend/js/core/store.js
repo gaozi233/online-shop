@@ -1,97 +1,44 @@
 /**
- * 状态管理：登录态 + 购物车
- * 每次变化都写进 localStorage（键：yunshi:user、yunshi:cart），刷新不丢。
+ * 状态管理：登录态 / 购物车 / 订单
+ * 数据都在后端，本地只缓存一份购物车与用户信息用于即时渲染。
  */
 ;(function (global) {
   'use strict'
 
+  var api = global.ShopApi
   var storage = global.ShopStorage
-
-  var ACCOUNTS = [
-    { username: 'guest', password: 'Guest@123456', nickname: '游客同学', role: 0 },
-    { username: 'admin', password: 'Admin@123456', nickname: '销售管理员', role: 1 }
-  ]
 
   var state = {
     user: storage.get('user', null),
-    cart: storage.get('cart', null) || [],
-    orders: storage.get('orders', null) || []
+    cart: { items: [], count: 0, amount: 0 }
   }
 
   var listeners = []
 
   function notify() {
-    storage.set('user', state.user)
-    storage.set('cart', state.cart)
-    storage.set('orders', state.orders)
     listeners.forEach(function (fn) {
       fn()
     })
   }
 
-  var cart = {
-    items: function () {
-      return state.cart.slice()
-    },
-    count: function () {
-      return state.cart.reduce(function (sum, item) {
-        return sum + item.quantity
-      }, 0)
-    },
-    amount: function () {
-      return state.cart.reduce(function (sum, item) {
-        return sum + item.price * item.quantity
-      }, 0)
-    },
-    add: function (product, quantity) {
-      quantity = Math.max(1, Number(quantity) || 1)
-      var found = null
-      for (var i = 0; i < state.cart.length; i++) {
-        if (state.cart[i].productId === product.id) {
-          found = state.cart[i]
-          break
-        }
-      }
-      if (found) {
-        found.quantity = Math.min(99, found.quantity + quantity)
-      } else {
-        state.cart.push({
-          productId: product.id,
-          name: product.name,
-          price: product.price,
-          emoji: product.emoji,
-          hue: product.hue,
-          image: product.image || '',
-          stock: product.stock,
-          quantity: Math.min(99, quantity)
-        })
-      }
-      notify()
-      return cart.count()
-    },
-    updateQuantity: function (productId, quantity) {
-      var qty = Math.max(1, Math.min(99, Number(quantity) || 1))
-      for (var i = 0; i < state.cart.length; i++) {
-        if (state.cart[i].productId === Number(productId)) {
-          state.cart[i].quantity = qty
-          notify()
-          return qty
-        }
-      }
-      return 0
-    },
-    remove: function (productId) {
-      state.cart = state.cart.filter(function (item) {
-        return item.productId !== Number(productId)
-      })
-      notify()
-    },
-    clear: function () {
-      state.cart = []
-      notify()
-    }
+  function setUser(user) {
+    state.user = user || null
+    if (user) storage.set('user', user)
+    else storage.remove('user')
+    notify()
   }
 
+  function setCart(summary) {
+    state.cart = {
+      items: (summary && summary.items) || [],
+      count: (summary && summary.count) || 0,
+      amount: (summary && summary.amount) || 0
+    }
+    notify()
+    return state.cart
+  }
+
+  /* ---------------- 用户 ---------------- */
   var user = {
     current: function () {
       return state.user
@@ -99,59 +46,76 @@
     isLoggedIn: function () {
       return !!state.user
     },
+    isAdmin: function () {
+      return !!state.user && Number(state.user.role) === 1
+    },
     login: function (username, password) {
-      var name = String(username).trim()
-      var account = null
-      for (var i = 0; i < ACCOUNTS.length; i++) {
-        if (ACCOUNTS[i].username === name) {
-          account = ACCOUNTS[i]
-          break
-        }
-      }
-      if (!account || account.password !== password) {
-        throw new Error('用户名或密码错误')
-      }
-      state.user = {
-        username: account.username,
-        nickname: account.nickname,
-        role: account.role
-      }
-      notify()
-      return state.user
+      return api.post('/auth/login', { username: username, password: password }).then(function (data) {
+        setUser(data)
+        return data
+      })
     },
     register: function (info) {
-      state.user = {
-        username: String(info.username).trim(),
-        nickname: String(info.nickname || info.username).trim(),
-        role: 0
-      }
-      notify()
-      return state.user
+      return api.post('/auth/register', info).then(function (data) {
+        setUser(data)
+        return data
+      })
     },
     logout: function () {
-      state.user = null
-      notify()
+      return api.post('/auth/logout').then(function () {
+        setUser(null)
+        setCart(null)
+      })
+    },
+    /** 刷新时用会话恢复登录态；未登录返回 null */
+    refresh: function () {
+      return api.get('/user/me')
+        .then(function (data) {
+          setUser(data)
+          return data
+        })
+        .catch(function () {
+          setUser(null)
+          return null
+        })
     }
   }
 
-  /* ---------------- 订单（本地模拟，接后端后换成接口） ---------------- */
-
-  function nowIso() {
-    return new Date().toISOString()
-  }
-
-  function nextOrderNo() {
-    var d = new Date()
-    function pad(value, len) {
-      var text = String(value)
-      while (text.length < len) text = '0' + text
-      return text
+  /* ---------------- 购物车 ---------------- */
+  var cart = {
+    items: function () {
+      return state.cart.items
+    },
+    count: function () {
+      return state.cart.count
+    },
+    amount: function () {
+      return state.cart.amount
+    },
+    load: function () {
+      if (!user.isLoggedIn()) return Promise.resolve(state.cart)
+      return api.get('/cart').then(setCart)
+    },
+    add: function (productId, quantity) {
+      return api.post('/cart/items', {
+        productId: Number(productId),
+        quantity: Number(quantity) || 1
+      }).then(setCart)
+    },
+    updateQuantity: function (productId, quantity) {
+      return api.put('/cart/items/' + encodeURIComponent(productId), {
+        quantity: Number(quantity)
+      }).then(setCart)
+    },
+    remove: function (productId) {
+      return api.del('/cart/items/' + encodeURIComponent(productId)).then(setCart)
+    },
+    clear: function () {
+      return api.del('/cart').then(setCart)
     }
-    return '' + d.getFullYear() + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) +
-      pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + pad(d.getSeconds(), 2) +
-      pad(Math.floor(Math.random() * 1000000), 6)
   }
 
+  /* ---------------- 订单 ---------------- */
   var STATUS_TEXT = {
     10: '待支付',
     20: '已支付，待发货',
@@ -165,92 +129,33 @@
     statusText: function (status) {
       return STATUS_TEXT[Number(status)] || '未知状态'
     },
-    list: function (status) {
-      return state.orders
-        .filter(function (order) {
-          return status === undefined || status === null || status === '' ||
-            Number(order.status) === Number(status)
-        })
-        .slice()
-        .sort(function (a, b) {
-          return a.createdAt < b.createdAt ? 1 : -1
-        })
+    list: function (status, page, size) {
+      var params = []
+      if (status !== undefined && status !== null && status !== '') params.push('status=' + status)
+      params.push('page=' + (Number(page) || 1))
+      params.push('size=' + (Number(size) || 10))
+      return api.get('/orders?' + params.join('&'))
     },
     find: function (orderNo) {
-      for (var i = 0; i < state.orders.length; i++) {
-        if (state.orders[i].orderNo === orderNo) return state.orders[i]
-      }
-      return null
+      return api.get('/orders/' + encodeURIComponent(orderNo))
     },
-    create: function (info) {
-      var items = cart.items().map(function (item) {
-        return {
-          productId: item.productId,
-          productName: item.name,
-          emoji: item.emoji,
-          price: item.price,
-          quantity: item.quantity,
-          subtotal: item.price * item.quantity
-        }
-      })
-      if (!items.length) {
-        throw new Error('购物车是空的')
-      }
-
-      var order = {
-        orderNo: nextOrderNo(),
-        userId: state.user ? state.user.username : 'guest',
-        totalAmount: cart.amount(),
-        status: 10,
-        receiverName: info.receiverName,
-        receiverPhone: info.receiverPhone,
-        receiverAddress: info.receiverAddress,
-        remark: info.remark || '',
-        createdAt: nowIso(),
-        payTime: null,
-        shipTime: null,
-        finishTime: null,
-        cancelTime: null,
-        items: items
-      }
-
-      state.orders.push(order)
-      cart.clear()
-      notify()
-      return order
+    create: function (payload) {
+      return api.post('/orders', payload)
     },
     pay: function (orderNo) {
-      var order = orders.find(orderNo)
-      if (!order) throw new Error('订单不存在')
-      if (order.status !== 10) throw new Error('当前状态不能支付')
-      order.status = 20
-      order.payTime = nowIso()
-      notify()
-      return order
+      return api.post('/orders/' + encodeURIComponent(orderNo) + '/pay')
     },
     cancel: function (orderNo) {
-      var order = orders.find(orderNo)
-      if (!order) throw new Error('订单不存在')
-      if (order.status !== 10) throw new Error('只有待支付的订单可以取消')
-      order.status = 50
-      order.cancelTime = nowIso()
-      notify()
-      return order
+      return api.post('/orders/' + encodeURIComponent(orderNo) + '/cancel')
     },
     finish: function (orderNo) {
-      var order = orders.find(orderNo)
-      if (!order) throw new Error('订单不存在')
-      if (order.status !== 30) throw new Error('只有已发货的订单可以确认收货')
-      order.status = 40
-      order.finishTime = nowIso()
-      notify()
-      return order
+      return api.post('/orders/' + encodeURIComponent(orderNo) + '/finish')
     }
   }
 
   global.ShopStore = {
-    cart: cart,
     user: user,
+    cart: cart,
     orders: orders,
     onChange: function (fn) {
       listeners.push(fn)

@@ -13,18 +13,14 @@
     return Number(value).toFixed(2)
   }
 
-  function shellHtml(items) {
-    var total = items.reduce(function (sum, item) {
-      return sum + item.price * item.quantity
-    }, 0)
-
+  function shellHtml(items, total) {
     var rows = items.map(function (item) {
       return (
         '<div class="checkout-item">' +
-        '<span class="checkout-emoji" aria-hidden="true">' + esc(item.emoji) + '</span>' +
+        '<span class="checkout-emoji" aria-hidden="true">' + esc(item.emoji || '📦') + '</span>' +
         '<span class="checkout-name">' + esc(item.name) + '</span>' +
         '<span class="checkout-qty">× ' + item.quantity + '</span>' +
-        '<span class="checkout-sub">¥' + money(item.price * item.quantity) + '</span>' +
+        '<span class="checkout-sub">¥' + money(item.subtotal != null ? item.subtotal : item.price * item.quantity) + '</span>' +
         '</div>'
       )
     }).join('')
@@ -58,15 +54,20 @@
     )
   }
 
+  function stateHtml(emoji, title, sub, withLogin) {
+    return '<div class="home"><div class="state">' +
+      '<div class="state-emoji">' + emoji + '</div>' +
+      '<p class="state-title">' + esc(title) + '</p>' +
+      '<p class="state-sub">' + esc(sub || '') + '</p>' +
+      (withLogin
+        ? '<button class="btn primary" type="button" data-login>去登录</button>'
+        : '<a class="btn ghost" href="#/">去逛逛</a>') +
+      '</div></div>'
+  }
+
   function render(container) {
     if (!Store.user.isLoggedIn()) {
-      container.innerHTML =
-        '<div class="home"><div class="state">' +
-        '<div class="state-emoji">🔒</div>' +
-        '<p class="state-title">请先登录</p>' +
-        '<p class="state-sub">登录后才能提交订单</p>' +
-        '<button class="btn primary" type="button" data-login>去登录</button>' +
-        '</div></div>'
+      container.innerHTML = stateHtml('🔒', '请先登录', '登录后才能提交订单', true)
       container.querySelector('[data-login]').addEventListener('click', function () {
         global.ShopHeader.openAuth('login')
       })
@@ -75,18 +76,11 @@
 
     var items = Store.cart.items()
     if (!items.length) {
-      container.innerHTML =
-        '<div class="home"><div class="state">' +
-        '<div class="state-emoji">🛒</div>' +
-        '<p class="state-title">购物车是空的</p>' +
-        '<p class="state-sub">先挑几件商品再来结算</p>' +
-        '<a class="btn ghost" href="#/">去逛逛</a>' +
-        '</div></div>'
+      container.innerHTML = stateHtml('🛒', '购物车是空的', '先挑几件商品再来结算', false)
       return
     }
 
-    container.innerHTML = shellHtml(items)
-
+    container.innerHTML = shellHtml(items, Store.cart.amount())
     container.querySelector('#submitOrder').addEventListener('click', function () {
       submit(container)
     })
@@ -102,18 +96,24 @@
     if (!/^1[3-9]\d{9}$/.test(phone)) return Toast.show('手机号格式不对', 'warn')
     if (!address) return Toast.show('请填写收货地址', 'warn')
 
-    try {
-      var order = Store.orders.create({
-        receiverName: name,
-        receiverPhone: phone,
-        receiverAddress: address,
-        remark: remark
-      })
-      Toast.show('订单已提交：' + order.orderNo, 'success')
+    var button = container.querySelector('#submitOrder')
+    button.disabled = true
+    button.textContent = '提交中…'
+
+    Store.orders.create({
+      receiverName: name,
+      receiverPhone: phone,
+      receiverAddress: address,
+      remark: remark
+    }).then(function (order) {
+      Toast.show('下单成功，请完成支付', 'success')
+      Store.cart.load().catch(function () {})
       Router.go('/orders/' + order.orderNo)
-    } catch (error) {
-      Toast.show(error.message, 'warn')
-    }
+    }).catch(function (error) {
+      Toast.show(error.message || '下单失败', 'warn')
+      button.disabled = false
+      button.textContent = '提交订单'
+    })
   }
 
   global.ShopCheckout = { render: render }

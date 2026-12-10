@@ -39,6 +39,12 @@
     <select id="findById" resultType="Product">
         SELECT <include refid="columns"/>
         FROM products
+        WHERE id = #{id} AND deleted = 0 AND status = 1
+    </select>
+
+    <select id="findByIdAny" resultType="Product">
+        SELECT <include refid="columns"/>
+        FROM products
         WHERE id = #{id} AND deleted = 0
     </select>
 

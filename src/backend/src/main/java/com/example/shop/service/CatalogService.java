@@ -31,7 +31,8 @@ public class CatalogService {
     public PageResult<Product> products(String keyword, Integer categoryId, String sort, int page, int size) {
         int safePage = Math.max(1, page);
         int safeSize = Math.min(50, Math.max(1, size));
-        String safeSort = SORTS.contains(sort) ? sort : "default";
+        // Set.of(...).contains(null) 会抛 NPE，必须先判空
+        String safeSort = (sort != null && SORTS.contains(sort)) ? sort : "default";
 
         long total = productMapper.count(keyword, categoryId);
         List<Product> records = total == 0

@@ -33,11 +33,11 @@ public class AdminProductService {
         apply(product, request);
         product.setStatus(request.status() == null ? 1 : request.status());
         productMapper.insert(product);
-        return productMapper.findById(product.getId());
+        return productMapper.findByIdAny(product.getId());
     }
 
     public Product update(Integer id, ProductRequest request) {
-        Product exists = productMapper.findById(id);
+        Product exists = productMapper.findByIdAny(id);
         if (exists == null) {
             throw new BizException(40401, "商品不存在");
         }
@@ -46,7 +46,7 @@ public class AdminProductService {
         apply(product, request);
         product.setStatus(request.status());
         productMapper.update(product);
-        return productMapper.findById(id);
+        return productMapper.findByIdAny(id);
     }
 
     public Product updateStatus(Integer id, Integer status) {
@@ -56,7 +56,7 @@ public class AdminProductService {
         if (productMapper.updateStatus(id, status) == 0) {
             throw new BizException(40401, "商品不存在");
         }
-        return productMapper.findById(id);
+        return productMapper.findByIdAny(id);
     }
 
     public void delete(Integer id) {

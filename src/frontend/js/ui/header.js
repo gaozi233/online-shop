@@ -78,7 +78,12 @@
       var command = item.getAttribute('data-user')
       if (command === 'logout') {
         Store.user.logout()
-        Toast.show('已退出登录', 'success')
+          .then(function () {
+            Toast.show('已退出登录', 'success')
+          })
+          .catch(function (error) {
+            Toast.show(error.message || '退出失败', 'warn')
+          })
       } else if (command === 'orders') {
         Router.go('/orders')
       } else {
@@ -103,6 +108,8 @@
     hint: doc.getElementById('authHint'),
     nicknameField: doc.getElementById('nicknameField'),
     nickname: doc.getElementById('authNickname'),
+    emailField: doc.getElementById('emailField'),
+    email: doc.getElementById('authEmail'),
     username: doc.getElementById('authUsername'),
     password: doc.getElementById('authPassword'),
     submit: doc.getElementById('authSubmit'),
@@ -111,14 +118,16 @@
   }
 
   var mode = 'login'
+  var submitting = false
 
   function syncMode() {
     var isRegister = mode === 'register'
     el.title.textContent = isRegister ? '注册新账号' : '登录云市商城'
     el.hint.innerHTML = isRegister
-      ? '注册为演示功能，提交后直接进入登录态'
+      ? '用户名 4–32 位，密码至少 6 位'
       : '演示账号 <code>guest</code> / <code>Guest@123456</code>'
     el.nicknameField.hidden = !isRegister
+    el.emailField.hidden = !isRegister
     el.submit.textContent = isRegister ? '注册并登录' : '登 录'
     el.switchLink.innerHTML = isRegister
       ? '已有账号？<button type="button" data-switch="login">直接登录</button>'
@@ -153,28 +162,57 @@
 
   form.addEventListener('submit', function (event) {
     event.preventDefault()
+    if (submitting) return
+
     var username = el.username.value.trim()
     var password = el.password.value
 
     if (!username) return Toast.show('请输入用户名', 'warn')
     if (!password) return Toast.show('请输入密码', 'warn')
 
+    submitting = true
+    el.submit.disabled = true
+
+    var task
     if (mode === 'register') {
-      if (password.length < 6) return Toast.show('密码至少 6 位', 'warn')
-      Store.user.register({ username: username, nickname: el.nickname.value })
-      Toast.show('注册成功，已自动登录（演示）', 'success')
-      closeAuth()
-      return
+      var email = el.email.value.trim()
+      if (username.length < 4) {
+        resetSubmit()
+        return Toast.show('用户名至少 4 位', 'warn')
+      }
+      if (password.length < 6) {
+        resetSubmit()
+        return Toast.show('密码至少 6 位', 'warn')
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        resetSubmit()
+        return Toast.show('请输入正确的邮箱', 'warn')
+      }
+      task = Store.user.register({
+        username: username,
+        password: password,
+        email: email,
+        nickname: el.nickname.value
+      })
+    } else {
+      task = Store.user.login(username, password)
     }
 
-    try {
-      var user = Store.user.login(username, password)
-      Toast.show('欢迎回来，' + user.nickname, 'success')
+    task.then(function (user) {
+      Toast.show((mode === 'register' ? '注册成功，' : '欢迎回来，') + user.nickname, 'success')
       closeAuth()
-    } catch (error) {
-      Toast.show(error.message, 'warn')
-    }
+      resetSubmit()
+      return Store.cart.load().catch(function () {})
+    }).catch(function (error) {
+      Toast.show(error.message || '登录失败', 'warn')
+      resetSubmit()
+    })
   })
+
+  function resetSubmit() {
+    submitting = false
+    el.submit.disabled = false
+  }
 
   /* ---------------- 搜索 ---------------- */
   searchForm.addEventListener('submit', function (event) {

@@ -23,6 +23,8 @@ spring:
     default-property-inclusion: non_null
   web:
     resources:
+      # 开发时直接读 src/frontend（改前端不用重新打包）；打好的 jar 里还有一份 classpath:/static/
+      static-locations: file:../frontend/,classpath:/static/
       cache:
         cachecontrol:
           no-cache: true

@@ -19,7 +19,11 @@ public interface ProductMapper {
     long count(@Param("keyword") String keyword,
                @Param("categoryId") Integer categoryId);
 
+    /** 前台：只返回上架且未删除的商品 */
     Product findById(@Param("id") Integer id);
+
+    /** 管理端：下架商品也要能查到 */
+    Product findByIdAny(@Param("id") Integer id);
 
     /* ---------------- 管理端 ---------------- */
     List<Product> adminSearch(@Param("keyword") String keyword,

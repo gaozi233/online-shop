@@ -240,10 +240,22 @@
     refs.list.addEventListener('click', function (event) {
       var addBtn = event.target.closest('[data-add]')
       if (addBtn) {
-        var product = Data.findProduct(addBtn.getAttribute('data-add'))
-        if (!product) return
-        Store.cart.add(product)
-        Toast.show('已加入购物车：' + product.name, 'success')
+        if (!Store.user.isLoggedIn()) {
+          Toast.show('请先登录再加入购物车', 'warn')
+          global.ShopHeader.openAuth('login')
+          return
+        }
+        addBtn.disabled = true
+        Store.cart.add(addBtn.getAttribute('data-add'), 1)
+          .then(function () {
+            Toast.show('已加入购物车', 'success')
+          })
+          .catch(function (error) {
+            Toast.show(error.message || '加入失败', 'warn')
+          })
+          .then(function () {
+            addBtn.disabled = false
+          })
         return
       }
 

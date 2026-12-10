@@ -1,11 +1,12 @@
 /**
- * 启动：注册路由，交给 router 渲染
- * 以后加页面就在下面加一行 Router.on(...)
+ * 启动：注册路由，等会话与分类准备好再渲染
  */
 ;(function (global) {
   'use strict'
 
   var Router = global.ShopRouter
+  var Data = global.ShopData
+  var Store = global.ShopStore
 
   function notFound(container) {
     container.innerHTML =
@@ -26,5 +27,21 @@
   Router.on('/orders', global.ShopOrders.render)
   Router.on('/orders/:orderNo', global.ShopOrderDetail.render)
 
-  Router.start({ notFound: notFound })
+  function ignore() {
+    return null
+  }
+
+  var boot = Store.user.refresh()
+    .then(function (user) {
+      return user ? Store.cart.load().catch(ignore) : null
+    })
+    .catch(ignore)
+    .then(function () {
+      return Data.loadCategories().catch(ignore)
+    })
+    .then(function () {
+      Router.start({ notFound: notFound })
+    })
+
+  global.ShopReady = boot
 })(window)

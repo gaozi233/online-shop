@@ -26,9 +26,11 @@ powershell -ExecutionPolicy Bypass -File main\scripts\start.ps1
 
 ## 打开
 
-直接双击 `src/frontend/index.html` 就能看，不需要装 Node、不需要 `npm install`、不需要起服务器。
+通过后端访问：**<http://localhost:8080>**（一键启动会自动打开）。
 
-页面用 **hash 路由**（`#/products/1`），所以 `file://` 打开时地址栏、前进后退、刷新都正常。
+前端已经接入接口，所以不能再双击 `index.html` 用 `file://` 打开——那样跨域拿不到数据和会话。
+
+页面用 **hash 路由**（`#/products/1`），刷新、前进后退、直接粘贴带参数的地址都正常。
 
 ## 路由
 
@@ -68,20 +70,20 @@ main/
 
 没有打包、没有模块系统：脚本按顺序用 `<script>` 引入，共用一个 `window` 命名空间（`ShopStorage` / `ShopData` / `ShopStore` / `ShopRouter` / `ShopToast` / `ShopHeader` / `ShopHome` / `ShopProduct` / `ShopCart` / `ShopCheckout` / `ShopOrders` / `ShopOrderDetail`）。
 
-## 数据与本地存储
+## 数据与接口
 
-本地存储键：
+前端所有数据都来自后端接口，`js/core/api.js` 统一封装（`credentials: same-origin`、解包 `{code,message,data}`、`code != 0` 抛错）。
 
-| 键 | 内容 |
+| 模块 | 接口 |
 | --- | --- |
-| `yunshi:products` | 商品目录（默认空，编辑 `js/core/data.js` 的 `products` 加商品） |
-| `yunshi:cart` | 购物车 |
-| `yunshi:user` | 登录态 |
-| `yunshi:orders` | 订单（下单、支付、取消后写入） |
+| 商品 | `GET /api/products`、`GET /api/products/{id}`、`GET /api/categories` |
+| 登录 | `POST /api/auth/login`、`POST /api/auth/register`、`POST /api/auth/logout`、`GET /api/user/me` |
+| 购物车 | `GET /api/cart`、`POST /api/cart/items`、`PUT/DELETE /api/cart/items/{productId}`、`DELETE /api/cart` |
+| 订单 | `POST /api/orders`、`GET /api/orders`、`GET /api/orders/{orderNo}`、`POST .../pay|cancel|finish` |
 
-想清空所有演示数据：浏览器控制台执行 `localStorage.clear()` 后刷新。
+本地只缓存一份登录用户信息（`localStorage` 键 `yunshi:user`）用于首屏渲染，真实状态以服务端会话为准。
 
-> 订单目前是**前端本地模拟**：下单生成订单号、扣本地购物车；「去支付」直接把状态改成已支付。接后端时把 `store.js` 里的订单方法换成 `POST /api/orders` 等接口即可，页面不用改。
+> 后端跑在 `localhost:8080`，所以页面必须通过 <http://localhost:8080> 打开；`file://` 会因为跨域拿不到 Cookie。
 
 ## 演示账号
 
@@ -100,8 +102,8 @@ main/
 - 结算：收货信息校验（手机号正则）、商品清单、提交生成订单
 - 我的订单：状态筛选、支付 / 取消 / 确认收货、订单详情（时间轴 + 明细 + 收货信息）
 - 登录守卫：购物车 / 结算 / 订单未登录时提示登录
-- 本地存储：购物车、登录态、订单刷新不丢
+- 全部数据来自接口：商品、分类、登录态、购物车、订单都走后端，本地不再有模拟数据
 
 ## 待开发
 
-管理端页面（商品目录 / 订单发货 / 统计报表）、前后端联调、部署上线。
+管理端页面（商品目录 / 订单发货 / 统计报表）、部署上线、实验报告。

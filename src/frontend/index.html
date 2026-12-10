@@ -98,6 +98,11 @@
           <input class="input" id="authNickname" placeholder="选填，默认与用户名相同" />
         </label>
 
+        <label class="field" id="emailField" hidden>
+          <span class="field-label">邮箱</span>
+          <input class="input" id="authEmail" type="email" autocomplete="email" placeholder="用于接收订单通知" />
+        </label>
+
         <label class="field">
           <span class="field-label">密码</span>
           <input class="input" id="authPassword" type="password" autocomplete="current-password" placeholder="请输入密码" />
@@ -112,7 +117,8 @@
     <!-- 轻提示 -->
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-    <!-- core：存储 / 数据 / 状态 / 路由 -->
+    <!-- core：接口 / 存储 / 数据 / 状态 / 路由 -->
+    <script src="js/core/api.js"></script>
     <script src="js/core/storage.js"></script>
     <script src="js/core/data.js"></script>
     <script src="js/core/store.js"></script>
