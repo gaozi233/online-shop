@@ -2,6 +2,28 @@
 
 网络应用架构设计与开发 课程实验。**前端是纯静态站**：只用 HTML、CSS、原生 JavaScript，没有框架、没有构建工具、没有依赖；后端在 `src/backend`（Spring Boot + MyBatis + SQL Server），当前前端仍走本地数据，尚未接接口。
 
+## 一键启动（本地脚本，不入库）
+
+> 这两个 bat 和 `scripts/` 下的 ps1 含有本机路径与本地环境判断，已在 `.gitignore` 里排除，只留在本地。
+
+双击 **`main/一键启动.bat`**，它会依次完成：
+
+1. 请求管理员权限（启动、配置 SQL Server 需要）
+2. 启动 SQL Server 服务；TCP/IP 或混合认证没开时自动打开并重启服务
+3. 建库 `shop`、建 SQL 账号 `shop`、建 6 张表、灌种子数据（重复执行安全）
+4. 源码有更新时自动用便携 Maven 打包（`D:\AIProject\008\.tools`）
+5. 启动后端，等 `/api/health` 通过后自动打开 <http://localhost:8080>
+
+停止服务：双击 **`main/一键停止.bat`**（只停后端，SQL Server 保持运行）。
+
+命令行等价写法：
+
+```bash
+powershell -ExecutionPolicy Bypass -File main\scripts\start.ps1
+```
+
+运行日志在 `main/.run/app.log`，后端异常在 `main/.run/app.err`。
+
 ## 打开
 
 直接双击 `src/frontend/index.html` 就能看，不需要装 Node、不需要 `npm install`、不需要起服务器。
