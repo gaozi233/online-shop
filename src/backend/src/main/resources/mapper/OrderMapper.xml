@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.shop.mapper.OrderMapper">
+
+    <sql id="columns">
+        id, order_no, user_id, total_amount, status, receiver_name, receiver_phone, receiver_address,
+        remark, pay_time, ship_time, finish_time, cancel_time, created_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO orders (order_no, user_id, total_amount, status,
+                            receiver_name, receiver_phone, receiver_address, remark)
+        VALUES (#{orderNo}, #{userId}, #{totalAmount}, 10,
+                #{receiverName}, #{receiverPhone}, #{receiverAddress}, #{remark})
+    </insert>
+
+    <select id="findByNo" resultType="Order">
+        SELECT <include refid="columns"/>
+        FROM orders
+        WHERE order_no = #{orderNo}
+    </select>
+
+    <select id="listByUser" resultType="Order">
+        SELECT <include refid="columns"/>
+        FROM orders
+        WHERE user_id = #{userId}
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY created_at DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(1) FROM orders
+        WHERE user_id = #{userId}
+        <if test="status != null">AND status = #{status}</if>
+    </select>
+
+    <select id="listAdmin" resultType="Order">
+        SELECT <include refid="columns"/>
+        FROM orders
+        <where>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="keyword != null and keyword != ''">AND order_no LIKE '%' + #{keyword} + '%'</if>
+            <if test="from != null">AND created_at &gt;= #{from}</if>
+            <if test="to != null">AND created_at &lt; #{to}</if>
+        </where>
+        ORDER BY created_at DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
+    </select>
+
+    <select id="countAdmin" resultType="long">
+        SELECT COUNT(1) FROM orders
+        <where>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="keyword != null and keyword != ''">AND order_no LIKE '%' + #{keyword} + '%'</if>
+            <if test="from != null">AND created_at &gt;= #{from}</if>
+            <if test="to != null">AND created_at &lt; #{to}</if>
+        </where>
+    </select>
+
+    <!-- 状态流转都是条件更新，重复调用不会重复扣减 -->
+    <update id="markPaid">
+        UPDATE orders SET status = 20, pay_time = #{time}
+        WHERE order_no = #{orderNo} AND status = 10
+    </update>
+
+    <update id="markShipped">
+        UPDATE orders SET status = 30, ship_time = #{time}
+        WHERE order_no = #{orderNo} AND status = 20
+    </update>
+
+    <update id="markCancelled">
+        UPDATE orders SET status = 50, cancel_time = #{time}
+        WHERE order_no = #{orderNo} AND status = #{expectStatus}
+    </update>
+
+    <update id="markFinished">
+        UPDATE orders SET status = 40, finish_time = #{time}
+        WHERE order_no = #{orderNo} AND status = 30
+    </update>
+
+    <update id="markClosed">
+        UPDATE orders SET status = 60, cancel_time = #{time}
+        WHERE order_no = #{orderNo} AND status = 10
+    </update>
+
+    <select id="findExpiredUnpaid" resultType="Order">
+        SELECT TOP (#{limit}) <include refid="columns"/>
+        FROM orders
+        WHERE status = 10 AND created_at &lt; #{before}
+        ORDER BY id
+    </select>
+
+    <!-- 统计：口径为已支付及之后的状态，按 pay_time 归属日期 -->
+
+    <select id="statsDaily" resultType="java.util.LinkedHashMap">
+        SELECT CONVERT(VARCHAR(10), pay_time, 23) AS statDate,
+               COUNT(1)                           AS orderCount,
+               ISNULL(SUM(total_amount), 0)       AS salesAmount
+        FROM orders
+        WHERE status BETWEEN 20 AND 40
+          AND pay_time &gt;= #{from} AND pay_time &lt; #{to}
+        GROUP BY CONVERT(VARCHAR(10), pay_time, 23)
+        ORDER BY statDate
+    </select>
+
+    <select id="statsSummary" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(1)                        AS orderCount,
+               ISNULL(SUM(total_amount), 0)    AS salesAmount,
+               ISNULL(AVG(total_amount), 0)    AS avgAmount
+        FROM orders
+        WHERE status BETWEEN 20 AND 40
+          AND pay_time &gt;= #{from} AND pay_time &lt; #{to}
+    </select>
+
+    <select id="topProducts" resultType="java.util.LinkedHashMap">
+        SELECT TOP (#{limit})
+               oi.product_id        AS productId,
+               oi.product_name      AS productName,
+               SUM(oi.quantity)     AS quantity,
+               SUM(oi.subtotal)     AS amount
+        FROM order_items oi
+                 JOIN orders o ON o.id = oi.order_id
+        WHERE o.status BETWEEN 20 AND 40
+          AND o.pay_time &gt;= #{from} AND o.pay_time &lt; #{to}
+        GROUP BY oi.product_id, oi.product_name
+        ORDER BY amount DESC
+    </select>
+</mapper>

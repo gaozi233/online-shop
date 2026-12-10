@@ -1,6 +1,11 @@
 # 文档不纳入版本库（本仓库只跟踪代码）
 docs/
 
+# 构建产物 / 运行日志
+target/
+run.log
+run.err
+
 # 系统 / 临时文件
 .DS_Store
 Thumbs.db

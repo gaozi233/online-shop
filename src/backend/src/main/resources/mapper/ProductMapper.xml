@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.shop.mapper.ProductMapper">
+
+    <sql id="columns">
+        id, category_id, name, subtitle, price, stock, sales, emoji, hue, image, status
+    </sql>
+
+    <sql id="filters">
+        WHERE deleted = 0 AND status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE '%' + #{keyword} + '%' OR subtitle LIKE '%' + #{keyword} + '%')
+        </if>
+        <if test="categoryId != null and categoryId != 0">
+            AND category_id = #{categoryId}
+        </if>
+    </sql>
+
+    <select id="search" resultType="Product">
+        SELECT <include refid="columns"/>
+        FROM products
+        <include refid="filters"/>
+        ORDER BY
+        <choose>
+            <when test="sort == 'price_asc'">price ASC</when>
+            <when test="sort == 'price_desc'">price DESC</when>
+            <when test="sort == 'sales'">sales DESC</when>
+            <otherwise>id ASC</otherwise>
+        </choose>
+        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(1) FROM products
+        <include refid="filters"/>
+    </select>
+
+    <select id="findById" resultType="Product">
+        SELECT <include refid="columns"/>
+        FROM products
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 管理端 -->
+
+    <select id="adminSearch" resultType="Product">
+        SELECT <include refid="columns"/>
+        FROM products
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE '%' + #{keyword} + '%'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY
+    </select>
+
+    <select id="adminCount" resultType="long">
+        SELECT COUNT(1) FROM products
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE '%' + #{keyword} + '%'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO products (category_id, name, subtitle, price, stock, sales, emoji, hue, image, description, status)
+        VALUES (#{categoryId}, #{name}, #{subtitle}, #{price}, #{stock}, 0,
+                #{emoji}, #{hue}, #{image}, #{description}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE products
+        SET updated_at = SYSDATETIME()
+        <if test="categoryId != null">, category_id = #{categoryId}</if>
+        <if test="name != null">, name = #{name}</if>
+        <if test="subtitle != null">, subtitle = #{subtitle}</if>
+        <if test="price != null">, price = #{price}</if>
+        <if test="stock != null">, stock = #{stock}</if>
+        <if test="emoji != null">, emoji = #{emoji}</if>
+        <if test="hue != null">, hue = #{hue}</if>
+        <if test="image != null">, image = #{image}</if>
+        <if test="description != null">, description = #{description}</if>
+        <if test="status != null">, status = #{status}</if>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE products SET status = #{status}, updated_at = SYSDATETIME()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE products SET deleted = 1, status = 0, updated_at = SYSDATETIME()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 条件更新：库存不足时影响行数为 0，避免超卖 -->
+    <update id="deductStock">
+        UPDATE products
+        SET stock = stock - #{quantity}, updated_at = SYSDATETIME()
+        WHERE id = #{id} AND status = 1 AND deleted = 0 AND stock >= #{quantity}
+    </update>
+
+    <update id="restoreStock">
+        UPDATE products SET stock = stock + #{quantity}, updated_at = SYSDATETIME()
+        WHERE id = #{id}
+    </update>
+
+    <update id="increaseSales">
+        UPDATE products SET sales = sales + #{quantity}, updated_at = SYSDATETIME()
+        WHERE id = #{id}
+    </update>
+</mapper>
