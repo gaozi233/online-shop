@@ -26,6 +26,9 @@
   Router.on('/checkout', global.ShopCheckout.render)
   Router.on('/orders', global.ShopOrders.render)
   Router.on('/orders/:orderNo', global.ShopOrderDetail.render)
+  Router.on('/admin/products', global.ShopAdminProducts.render)
+  Router.on('/admin/orders', global.ShopAdminOrders.render)
+  Router.on('/admin/stats', global.ShopAdminStats.render)
 
   function ignore() {
     return null

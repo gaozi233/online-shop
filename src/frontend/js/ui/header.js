@@ -42,6 +42,7 @@
       '<div class="user-menu" id="userMenu" hidden>' +
       '<button type="button" data-user="profile">个人中心</button>' +
       '<button type="button" data-user="orders">我的订单</button>' +
+      (Number(user.role) === 1 ? '<button type="button" data-user="admin">管理后台</button>' : '') +
       '<hr />' +
       '<button type="button" data-user="logout">退出登录</button>' +
       '</div>'
@@ -84,6 +85,8 @@
           .catch(function (error) {
             Toast.show(error.message || '退出失败', 'warn')
           })
+      } else if (command === 'admin') {
+        Router.go('/admin/products')
       } else if (command === 'orders') {
         Router.go('/orders')
       } else {
