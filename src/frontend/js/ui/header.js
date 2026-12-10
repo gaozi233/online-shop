@@ -80,7 +80,7 @@
         Store.user.logout()
         Toast.show('已退出登录', 'success')
       } else if (command === 'orders') {
-        Toast.show('我的订单页面开发中，下一步实现', 'info')
+        Router.go('/orders')
       } else {
         Toast.show('个人中心页面开发中，下一步实现', 'info')
       }
@@ -205,6 +205,12 @@
   Array.prototype.forEach.call(doc.querySelectorAll('[data-todo]'), function (node) {
     node.addEventListener('click', function () {
       Toast.show(node.getAttribute('data-todo') + '页面开发中，下一步实现', 'info')
+    })
+  })
+
+  Array.prototype.forEach.call(doc.querySelectorAll('[data-link]'), function (node) {
+    node.addEventListener('click', function () {
+      Router.go(node.getAttribute('data-link'))
     })
   })
 

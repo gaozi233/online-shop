@@ -14,7 +14,8 @@
 
   var state = {
     user: storage.get('user', null),
-    cart: storage.get('cart', null) || []
+    cart: storage.get('cart', null) || [],
+    orders: storage.get('orders', null) || []
   }
 
   var listeners = []
@@ -22,6 +23,7 @@
   function notify() {
     storage.set('user', state.user)
     storage.set('cart', state.cart)
+    storage.set('orders', state.orders)
     listeners.forEach(function (fn) {
       fn()
     })
@@ -132,9 +134,124 @@
     }
   }
 
+  /* ---------------- 订单（本地模拟，接后端后换成接口） ---------------- */
+
+  function nowIso() {
+    return new Date().toISOString()
+  }
+
+  function nextOrderNo() {
+    var d = new Date()
+    function pad(value, len) {
+      var text = String(value)
+      while (text.length < len) text = '0' + text
+      return text
+    }
+    return '' + d.getFullYear() + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) +
+      pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + pad(d.getSeconds(), 2) +
+      pad(Math.floor(Math.random() * 1000000), 6)
+  }
+
+  var STATUS_TEXT = {
+    10: '待支付',
+    20: '已支付，待发货',
+    30: '已发货',
+    40: '已完成',
+    50: '已取消',
+    60: '已关闭'
+  }
+
+  var orders = {
+    statusText: function (status) {
+      return STATUS_TEXT[Number(status)] || '未知状态'
+    },
+    list: function (status) {
+      return state.orders
+        .filter(function (order) {
+          return status === undefined || status === null || status === '' ||
+            Number(order.status) === Number(status)
+        })
+        .slice()
+        .sort(function (a, b) {
+          return a.createdAt < b.createdAt ? 1 : -1
+        })
+    },
+    find: function (orderNo) {
+      for (var i = 0; i < state.orders.length; i++) {
+        if (state.orders[i].orderNo === orderNo) return state.orders[i]
+      }
+      return null
+    },
+    create: function (info) {
+      var items = cart.items().map(function (item) {
+        return {
+          productId: item.productId,
+          productName: item.name,
+          emoji: item.emoji,
+          price: item.price,
+          quantity: item.quantity,
+          subtotal: item.price * item.quantity
+        }
+      })
+      if (!items.length) {
+        throw new Error('购物车是空的')
+      }
+
+      var order = {
+        orderNo: nextOrderNo(),
+        userId: state.user ? state.user.username : 'guest',
+        totalAmount: cart.amount(),
+        status: 10,
+        receiverName: info.receiverName,
+        receiverPhone: info.receiverPhone,
+        receiverAddress: info.receiverAddress,
+        remark: info.remark || '',
+        createdAt: nowIso(),
+        payTime: null,
+        shipTime: null,
+        finishTime: null,
+        cancelTime: null,
+        items: items
+      }
+
+      state.orders.push(order)
+      cart.clear()
+      notify()
+      return order
+    },
+    pay: function (orderNo) {
+      var order = orders.find(orderNo)
+      if (!order) throw new Error('订单不存在')
+      if (order.status !== 10) throw new Error('当前状态不能支付')
+      order.status = 20
+      order.payTime = nowIso()
+      notify()
+      return order
+    },
+    cancel: function (orderNo) {
+      var order = orders.find(orderNo)
+      if (!order) throw new Error('订单不存在')
+      if (order.status !== 10) throw new Error('只有待支付的订单可以取消')
+      order.status = 50
+      order.cancelTime = nowIso()
+      notify()
+      return order
+    },
+    finish: function (orderNo) {
+      var order = orders.find(orderNo)
+      if (!order) throw new Error('订单不存在')
+      if (order.status !== 30) throw new Error('只有已发货的订单可以确认收货')
+      order.status = 40
+      order.finishTime = nowIso()
+      notify()
+      return order
+    }
+  }
+
   global.ShopStore = {
     cart: cart,
     user: user,
+    orders: orders,
     onChange: function (fn) {
       listeners.push(fn)
       return fn

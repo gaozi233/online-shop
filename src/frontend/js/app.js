@@ -21,6 +21,10 @@
 
   Router.on('/', global.ShopHome.render)
   Router.on('/products/:id', global.ShopProduct.render)
+  Router.on('/cart', global.ShopCart.render)
+  Router.on('/checkout', global.ShopCheckout.render)
+  Router.on('/orders', global.ShopOrders.render)
+  Router.on('/orders/:orderNo', global.ShopOrderDetail.render)
 
   Router.start({ notFound: notFound })
 })(window)

@@ -6,6 +6,7 @@
     <title>云市商城 · 在线购物网站</title>
     <meta name="description" content="网络应用架构设计与开发 课程实验 —— 在线购物网站（纯 HTML / CSS / JS）" />
     <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/pages.css" />
   </head>
   <body>
     <!-- ==================== 顶栏 ==================== -->
@@ -44,7 +45,7 @@
 
         <!-- 3. 用户选项 -->
         <nav class="actions">
-          <button class="icon-btn" type="button" data-todo="我的订单">
+          <button class="icon-btn" type="button" data-link="/orders">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z" />
               <path d="M9 8h6M9 12h6" />
@@ -52,7 +53,7 @@
             <span class="label">我的订单</span>
           </button>
 
-          <button class="icon-btn" type="button" data-todo="购物车">
+          <button class="icon-btn" type="button" data-link="/cart">
             <span class="cart-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 8H6" />
@@ -122,6 +123,9 @@
     <!-- pages -->
     <script src="js/pages/home.js"></script>
     <script src="js/pages/product.js"></script>
+    <script src="js/pages/cart.js"></script>
+    <script src="js/pages/checkout.js"></script>
+    <script src="js/pages/orders.js"></script>
     <!-- 启动 -->
     <script src="js/app.js"></script>
   </body>

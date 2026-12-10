@@ -1,14 +1,12 @@
 # 云市商城 · 在线购物网站
 
-网络应用架构设计与开发 课程实验。**纯前端静态站**：只用 HTML、CSS、原生 JavaScript，没有框架、没有构建工具、没有依赖。
+网络应用架构设计与开发 课程实验。**前端是纯静态站**：只用 HTML、CSS、原生 JavaScript，没有框架、没有构建工具、没有依赖；后端在 `src/backend`（Spring Boot + MyBatis + SQL Server），当前前端仍走本地数据，尚未接接口。
 
 ## 打开
 
 直接双击 `src/frontend/index.html` 就能看，不需要装 Node、不需要 `npm install`、不需要起服务器。
 
 页面用 **hash 路由**（`#/products/1`），所以 `file://` 打开时地址栏、前进后退、刷新都正常。
-
-部署到阿里云后用 Nginx 托管静态目录即可，不需要任何后端改写规则。
 
 ## 路由
 
@@ -17,6 +15,10 @@
 | `#/` | 首页（商品列表） |
 | `#/?keyword=键盘&categoryId=2&page=2` | 首页 + 筛选条件（可分享、可刷新） |
 | `#/products/1` | 商品详情 |
+| `#/cart` | 购物车（需登录） |
+| `#/checkout` | 结算填单（需登录） |
+| `#/orders`、`#/orders?status=10` | 我的订单（按状态筛选） |
+| `#/orders/{orderNo}` | 订单详情（状态时间轴、支付/取消/确认收货） |
 | 其它 | 404 页 |
 
 ## 目录
@@ -25,42 +27,39 @@
 main/
 ├── src/                         代码，按「端」分层
 │   ├── README.md                分层约定
-│   └── frontend/                前端（本次实验的全部代码）
-│       ├── index.html           壳页面：顶栏 + 页面容器 + 登录弹窗
-│       ├── css/style.css        全部样式
-│       ├── js/
-│       │   ├── core/            与界面无关的基础能力
-│       │   │   ├── storage.js   localStorage 封装
-│       │   │   ├── data.js      商品/分类数据 + 筛选排序分页
-│       │   │   ├── store.js     登录态 + 购物车（自动持久化）
-│       │   │   └── router.js    hash 路由
-│       │   ├── ui/              可复用界面部件
-│       │   │   ├── toast.js     轻提示
-│       │   │   └── header.js    顶栏：搜索 / 用户菜单 / 登录弹窗 / 角标
-│       │   ├── pages/           一个页面一个文件
-│       │   │   ├── home.js      首页
-│       │   │   └── product.js   商品详情
-│       │   └── app.js           注册路由并启动
-│       └── assets/images/       商品图片（当前用 emoji + 渐变占位）
+│   ├── frontend/                前端
+│   │   ├── index.html           壳页面：顶栏 + 页面容器 + 登录弹窗
+│   │   ├── css/
+│   │   │   ├── style.css        基础样式、顶栏、商品卡片、弹窗
+│   │   │   └── pages.css        购物车 / 结算 / 订单
+│   │   ├── js/
+│   │   │   ├── core/            storage · data · store · router
+│   │   │   ├── ui/              toast · header
+│   │   │   ├── pages/           home · product · cart · checkout · orders
+│   │   │   └── app.js           注册路由并启动
+│   │   └── assets/images/       商品图片（当前用 emoji + 渐变占位）
+│   └── backend/                 Spring Boot 后端（30 个接口，见其 README）
 ├── docs/                        设计文档（不纳入 git）
 ├── tools/                       文档拆分脚本
 └── README.md
 ```
 
-没有打包、没有模块系统：脚本按顺序用 `<script>` 引入，共用一个 `window` 命名空间（`ShopStorage` / `ShopData` / `ShopStore` / `ShopRouter` / `ShopToast` / `ShopHeader` / `ShopHome` / `ShopProduct`）。
+没有打包、没有模块系统：脚本按顺序用 `<script>` 引入，共用一个 `window` 命名空间（`ShopStorage` / `ShopData` / `ShopStore` / `ShopRouter` / `ShopToast` / `ShopHeader` / `ShopHome` / `ShopProduct` / `ShopCart` / `ShopCheckout` / `ShopOrders` / `ShopOrderDetail`）。
 
 ## 数据与本地存储
 
-- 商品目录：编辑 [`src/frontend/js/core/data.js`](src/frontend/js/core/data.js) 的 `products` 数组，字段说明在文件头注释里。现在为空，首页显示「商品正在上架中」。
-- 本地存储键：
+本地存储键：
 
-  | 键 | 内容 |
-  | --- | --- |
-  | `yunshi:products` | 商品目录（管理员改动后写入） |
-  | `yunshi:cart` | 购物车 |
-  | `yunshi:user` | 登录态 |
+| 键 | 内容 |
+| --- | --- |
+| `yunshi:products` | 商品目录（默认空，编辑 `js/core/data.js` 的 `products` 加商品） |
+| `yunshi:cart` | 购物车 |
+| `yunshi:user` | 登录态 |
+| `yunshi:orders` | 订单（下单、支付、取消后写入） |
 
-  购物车和登录态刷新后保留；想清空就在浏览器控制台执行 `localStorage.clear()`。
+想清空所有演示数据：浏览器控制台执行 `localStorage.clear()` 后刷新。
+
+> 订单目前是**前端本地模拟**：下单生成订单号、扣本地购物车；「去支付」直接把状态改成已支付。接后端时把 `store.js` 里的订单方法换成 `POST /api/orders` 等接口即可，页面不用改。
 
 ## 演示账号
 
@@ -69,14 +68,18 @@ main/
 | `guest` | `Guest@123456` |
 | `admin` | `Admin@123456` |
 
-## 已完成
+## 已完成（前端）
 
 - hash 路由 + 404 页；刷新、前进后退、直接粘贴带参数的地址都正常
 - 顶栏：品牌标识 / 搜索 / 我的订单 / 购物车角标 / 登录注册 / 登录后头像菜单
 - 首页：搜索、分类、排序、分页、骨架屏、两种空状态
 - 商品详情：面包屑、价格、库存与销量、数量加减、加入购物车、缺货态
-- 本地存储：购物车、登录态刷新不丢
+- 购物车：改数量（受库存限制）、删除、清空、合计、去结算
+- 结算：收货信息校验（手机号正则）、商品清单、提交生成订单
+- 我的订单：状态筛选、支付 / 取消 / 确认收货、订单详情（时间轴 + 明细 + 收货信息）
+- 登录守卫：购物车 / 结算 / 订单未登录时提示登录
+- 本地存储：购物车、登录态、订单刷新不丢
 
 ## 待开发
 
-购物车页、结算与订单页、订单列表/详情、独立登录页、管理端（商品目录 / 订单 / 报表）。
+管理端页面（商品目录 / 订单发货 / 统计报表）、前后端联调、部署上线。
